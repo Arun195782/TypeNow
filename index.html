@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Improve your typing speed and accuracy with TypeNow.">
+  <title>TypeNow — Typing Practice</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <a class="logo" href="#" data-page="home">Type<span>Now</span></a>
+    <nav class="nav" aria-label="Main navigation">
+      <button data-page="lessons">Lessons</button><button data-page="speed">Speed Test</button><button data-page="practice">Practice</button>
+      <button data-page="books">Books</button><button data-page="dashboard">Stats</button>
+    </nav>
+    <button id="themeBtn" class="theme-btn" aria-label="Toggle theme">☀️</button>
+  </header>
+  <main>
+    <section id="home" class="page active">
+      <div class="hero"><span class="eyebrow">YOUR TYPING JOURNEY STARTS HERE</span>
+        <h1>Type faster.<br><span>Think better.</span></h1>
+        <p>Improve your typing speed, accuracy and confidence with TypeNow.</p>
+        <div class="hero-actions"><button class="primary" data-page="lessons">Start typing lessons</button><button class="secondary" data-page="speed">Take a typing test</button></div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><span>Best WPM</span><strong id="homeBest">0</strong></div>
+        <div class="stat-card"><span>Tests completed</span><strong id="homeTests">0</strong></div>
+        <div class="stat-card"><span>Average accuracy</span><strong id="homeAccuracy">0%</strong></div>
+      </div>
+      <h2 class="section-title">Choose your practice</h2>
+      <div class="feature-grid">
+        <article class="feature-card"><div class="feature-icon">🎓</div><h3>Typing Lessons</h3><p>Learn touch typing step by step, from home row to speed.</p><button class="text-btn" data-page="lessons">Start lessons →</button></article>
+        <article class="feature-card"><div class="feature-icon">⌨️</div><h3>Speed Test</h3><p>Test your typing speed against the clock.</p><button class="text-btn" data-page="speed">Start test →</button></article>
+        <article class="feature-card"><div class="feature-icon">✍️</div><h3>Practice</h3><p>Improve accuracy with words and sentences.</p><button class="text-btn" data-page="practice">Practice now →</button></article>
+        <article class="feature-card"><div class="feature-icon">📚</div><h3>Book Typing</h3><p>Type passages from books and stories.</p><button class="text-btn" data-page="books">Explore books →</button></article>
+      </div>
+    </section>
+
+    <section id="lessons" class="page">
+      <div class="page-heading"><span class="eyebrow">LEARN TOUCH TYPING</span><h1>Typing Lessons</h1><p>Build good habits one step at a time. Learn the keys, practise accuracy, and gradually increase your speed.</p></div>
+      <div id="lessonList" class="lesson-grid"></div>
+      <div id="lessonRoom" class="lesson-room hidden">
+        <button id="backLessons" class="text-btn">← All lessons</button>
+        <div class="lesson-meta"><span id="lessonLevel" class="eyebrow"></span><span id="lessonNumber" class="lesson-number"></span></div>
+        <h2 id="lessonTitle"></h2><p id="lessonDescription" class="lesson-description"></p>
+        <div class="finger-tip" id="lessonTip"></div>
+        <div class="repeat-controls">
+          <label for="lessonRepeatCount">How many times would you like to practise this line?</label>
+          <div class="repeat-row">
+            <input id="lessonRepeatCount" type="number" min="1" max="50" step="1" placeholder="Enter a number" value="">
+            <button id="applyLessonRepeats" class="primary" type="button">Start practice</button>
+          </div>
+          <p class="repeat-hint">Choose any number from 1 to 50. The exercise will appear only after you press Start practice.</p>
+        </div>
+        <p id="lessonFeedback" class="lesson-feedback" aria-live="polite">Choose how many repetitions you want, then press Start practice.</p>
+        <div id="lessonPracticeArea" class="hidden">
+        <div id="lessonPrompt" class="practice-text lesson-prompt"></div>
+        <textarea id="lessonInput" class="typing-input" placeholder="Type each displayed line, pressing Enter after every line..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Typing lesson input"></textarea>
+        <div class="practice-stats"><span>Accuracy: <strong id="lessonAccuracy">100%</strong></span><span>Progress: <strong id="lessonProgress">0%</strong></span></div>
+        <div class="lesson-actions"><button id="resetLesson" class="secondary">Try again</button><button id="nextLesson" class="primary" disabled>Next lesson →</button></div>
+        </div>
+      </div>
+    </section>
+    <section id="speed" class="page">
+      <div class="page-heading"><span class="eyebrow">SPEED TEST</span><h1>How fast can you type?</h1><p>Type the displayed words as quickly and accurately as possible.</p></div>
+      <div class="test-controls"><div class="mode-buttons"><button class="mode active" data-duration="15">15s</button><button class="mode" data-duration="30">30s</button><button class="mode" data-duration="60">60s</button><button class="mode" data-duration="120">120s</button></div><button id="restartBtn" class="secondary">↻ Restart</button></div>
+      <div class="live-stats"><div><span>Time</span><strong id="time">15</strong></div><div><span>WPM</span><strong id="wpm">0</strong></div><div><span>Accuracy</span><strong id="accuracy">100%</strong></div></div>
+      <div class="typing-area"><div id="words" class="words"></div><textarea id="typingInput" class="typing-input" placeholder="Click here and start typing..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Typing input"></textarea></div>
+      <p class="hint">Type the words in order. Press Tab to restart.</p>
+      <div id="result" class="result hidden"><h2>Test completed!</h2><div class="result-grid"><div><span>WPM</span><strong id="finalWpm">0</strong></div><div><span>Accuracy</span><strong id="finalAccuracy">0%</strong></div><div><span>Errors</span><strong id="finalErrors">0</strong></div></div><button id="tryAgain" class="primary">Try again</button></div>
+    </section>
+    <section id="practice" class="page">
+      <div class="page-heading"><span class="eyebrow">PRACTICE</span><h1>Build your typing skills.</h1><p>Practice without a timer. Focus on accuracy first.</p></div>
+      <div class="practice-controls"><label for="practiceType">Practice type</label><select id="practiceType"><option value="words">Common words</option><option value="sentences">Sentences</option><option value="paragraphs">Paragraphs</option></select><button id="newPractice" class="secondary">New exercise</button></div>
+      <div id="practiceText" class="practice-text"></div><textarea id="practiceInput" class="typing-input" placeholder="Start typing here..." autocomplete="off" spellcheck="false"></textarea>
+      <div class="practice-stats"><span>WPM: <strong id="practiceWpm">0</strong></span><span>Accuracy: <strong id="practiceAccuracy">100%</strong></span></div><button id="resetPractice" class="secondary">Reset practice</button>
+    </section>
+    <section id="books" class="page">
+      <div class="page-heading"><span class="eyebrow">BOOK TYPING</span><h1>Type your way through stories.</h1><p>Choose a passage and practice at your own pace.</p></div>
+      <div id="bookList" class="book-grid"></div>
+      <div id="reader" class="hidden"><button id="backBooks" class="text-btn">← Back to books</button><h2 id="bookTitle"></h2><p id="bookDescription"></p><div id="bookPassage" class="practice-text"></div><textarea id="bookInput" class="typing-input" placeholder="Type the passage here..." autocomplete="off" spellcheck="false"></textarea><div class="practice-stats"><span>WPM: <strong id="bookWpm">0</strong></span><span>Accuracy: <strong id="bookAccuracy">100%</strong></span><span>Progress: <strong id="bookProgress">0%</strong></span></div><button id="nextPassage" class="primary">Next passage</button></div>
+    </section>
+    <section id="dashboard" class="page">
+      <div class="page-heading"><span class="eyebrow">YOUR PROGRESS</span><h1>Your typing journey.</h1><p>Review your personal typing statistics.</p></div>
+      <div class="stats-grid"><div class="stat-card"><span>Best WPM</span><strong id="dashBest">0</strong></div><div class="stat-card"><span>Average WPM</span><strong id="dashAverage">0</strong></div><div class="stat-card"><span>Tests completed</span><strong id="dashTests">0</strong></div><div class="stat-card"><span>Average accuracy</span><strong id="dashAccuracy">0%</strong></div></div>
+      <h2 class="section-title">Recent tests</h2><div class="history-table"><table><thead><tr><th>Date</th><th>Duration</th><th>WPM</th><th>Accuracy</th></tr></thead><tbody id="history"></tbody></table></div><button id="clearHistory" class="secondary">Clear history</button>
+    </section>
+  </main>
+  <footer><p>TypeNow — Practice a little. Improve every day.</p></footer>
+  <script src="script.js"></script>
+</body>
+</html>
