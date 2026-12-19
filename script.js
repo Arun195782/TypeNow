@@ -229,6 +229,15 @@ function renderWords() {
   }).join("");
   if (caretPosition === input.length && !html.includes("typing-cursor")) html += '<span class="typing-cursor" aria-hidden="true"></span>';
   $("words").innerHTML = html;
+  let activeWord = targetWords[targetWords.length - 1] || "";
+  let activeOffset = 0;
+  for (const word of targetWords) {
+    const end = activeOffset + word.length;
+    if (caretPosition <= end) { activeWord = word; break; }
+    activeOffset = end + 1;
+  }
+  const indicator = $("currentWordIndicator");
+  if (indicator) indicator.textContent = "NOW TYPING: " + activeWord;
   // Keep a fixed two-line viewport. Move the viewport by one line only when
   // the caret reaches the next line; avoid scrollIntoView() page jumps.
   const surface = $("words");
