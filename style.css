@@ -463,3 +463,25 @@ body:not(.light){--bg:#1d2d26;--surface:#263a30;--surface2:#30463a;--text:#f3f2e
   border-left:3px solid #b88b43!important;
   animation:typenow-caret 1s steps(2,start) infinite;
 }
+
+
+/* Practice: native mobile keyboard with rendered character feedback */
+.practice-input-shell { position:relative; isolation:isolate; }
+#practice .practice-input-shell .practice-text {
+  position:relative; z-index:2; pointer-events:none; overflow-y:auto;
+  color:var(--text); scrollbar-width:none;
+}
+#practice .practice-input-shell .practice-text::-webkit-scrollbar { display:none; }
+.practice-native-input {
+  position:absolute; inset:0; z-index:1; display:block; width:100%; height:100%;
+  box-sizing:border-box; margin:0; padding:15px 18px; resize:none;
+  border:1px solid transparent; border-radius:14px; outline:0;
+  background:transparent; color:transparent; -webkit-text-fill-color:transparent;
+  caret-color:transparent; font:inherit; line-height:1.8; letter-spacing:inherit;
+  opacity:.01; overflow:auto; cursor:text; user-select:text; -webkit-user-select:text;
+}
+.practice-native-input::selection { background:transparent; }
+#practice .practice-text .practice-char.correct { color:#397c55!important; font-weight:700; }
+#practice .practice-text .practice-char.wrong { color:#bd304d!important; background:#f5cbd2!important; text-decoration:underline; text-underline-offset:3px; }
+#practice .practice-text .typing-cursor { display:inline-block; width:0; height:1.15em; vertical-align:-.16em; border-left:3px solid #b88b43; animation:typenow-caret 1s steps(2,start) infinite; }
+@media(max-width:560px) { .practice-native-input { padding:12px; line-height:1.8; } }
