@@ -561,3 +561,20 @@ body:not(.light){--bg:#1d2d26;--surface:#263a30;--surface2:#30463a;--text:#f3f2e
     font-size:18px;
   }
 }
+
+
+/* Release E: make the native mobile input completely invisible while keeping it focusable. */
+#speed .speed-input-shell .speed-native-input {
+  opacity: 0 !important;
+  pointer-events: auto;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  background: transparent !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent !important;
+}
+#speed .speed-input-shell #words { pointer-events: none; }
