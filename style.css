@@ -339,3 +339,9 @@ body:not(.light){--bg:#1d2d26;--surface:#263a30;--surface2:#30463a;--text:#f3f2e
 @media(max-width:560px) {
   .speed-native-input { padding:12px 13px; line-height:1.7; }
 }
+
+
+/* Release E2: keep the prompt visible even before JavaScript initialization. */
+#speed .speed-input-shell { position:relative; display:block; min-height:170px; }
+#speed #words { display:block!important; visibility:visible!important; opacity:1!important; position:relative; z-index:1; color:var(--text)!important; }
+#speed .speed-native-input { z-index:2; opacity:0!important; }
