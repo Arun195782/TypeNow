@@ -395,3 +395,71 @@ body:not(.light){--bg:#1d2d26;--surface:#263a30;--surface2:#30463a;--text:#f3f2e
   outline-offset:1px;
   border-radius:5px;
 }
+
+
+/* Release E5: restore visible word feedback and caret on mobile.
+   The textarea remains the keyboard input, while the rendered passage sits above it. */
+#speed .speed-input-shell {
+  position:relative;
+  isolation:isolate;
+}
+#speed .speed-input-shell #words {
+  position:relative;
+  z-index:2;
+  pointer-events:none;
+  color:var(--text)!important;
+  opacity:1!important;
+  visibility:visible!important;
+}
+#speed .speed-input-shell .speed-native-input {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  width:100%;
+  height:100%;
+  opacity:0.01!important;
+  color:transparent!important;
+  -webkit-text-fill-color:transparent!important;
+  caret-color:transparent!important;
+  background:transparent!important;
+}
+#speed .current-word-indicator {
+  position:relative;
+  z-index:3;
+  display:block;
+  min-height:26px;
+  margin:0 0 8px;
+  padding:4px 9px;
+  border-left:4px solid #b88b43;
+  border-radius:4px;
+  background:#f3e5bd;
+  color:#26372f!important;
+  font-size:12px;
+  font-weight:850;
+  line-height:1.4;
+  letter-spacing:.06em;
+}
+#speed .typing-word.word-current {
+  position:relative;
+  color:#26372f!important;
+  background:#f3e5bd!important;
+  box-shadow:inset 0 -3px 0 #b88b43!important;
+  outline:1px solid #b88b43;
+  border-radius:4px;
+}
+#speed .typing-word .correct { color:#397c55!important; }
+#speed .typing-word .wrong {
+  color:#bd304d!important;
+  background:#f5cbd2!important;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+#speed .typing-cursor,
+#speed .cursor-char::before {
+  display:inline-block!important;
+  width:0!important;
+  height:1.15em!important;
+  vertical-align:-.16em!important;
+  border-left:3px solid #b88b43!important;
+  animation:typenow-caret 1s steps(2,start) infinite;
+}
