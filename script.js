@@ -408,26 +408,50 @@ function resetPractice() {
 function renderPractice() {
   const input = practiceTyped;
   const caretPosition = Math.max(0, Math.min($("practiceInput").selectionStart ?? input.length, input.length));
-  const chars = [...practiceTarget];
-  const html = chars.map((char, index) => {
-    const cls = index < input.length
-      ? (input[index] === char ? "practice-char correct" : "practice-char wrong")
-      : "practice-char pending";
-    const caret = index === caretPosition
-      ? '<span class="typing-cursor" aria-hidden="true"></span>'
-      : "";
-    const safe = char === " " ? "&nbsp;" : char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char === '"' ? "&quot;" : char === "'" ? "&#39;" : char;
-    return caret + `<span class="${cls}">${safe}</span>`;
-  }).join("");
-  const endCaret = caretPosition === chars.length ? '<span class="typing-cursor" aria-hidden="true"></span>' : "";
-  $("practiceText").innerHTML = html + endCaret;
-  const cursor = $("practiceText").querySelector(".typing-cursor");
+  const tokens = practiceTarget.match(/\\s+|\\S+/g) || [];
+  let offset = 0;
+  const escapeChar = char => char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char === '"' ? "&quot;" : char === "'" ? "&#39;" : char;
+  let html = "";
+
+  tokens.forEach(token => {
+    const tokenStart = offset;
+    if (/^\\s+$/.test(token)) {
+      for (let i = 0; i < token.length; i++) {
+        if (caretPosition === offset) html += '<span class="typing-cursor" aria-hidden="true"></span>';
+        html += " ";
+        offset++;
+      }
+      return;
+    }
+
+    html += '<span class="practice-word">';
+    [...token].forEach((char, i) => {
+      if (caretPosition === offset) html += '<span class="typing-cursor" aria-hidden="true"></span>';
+      const cls = offset < input.length
+        ? (input[offset] === char ? "practice-char correct" : "practice-char wrong")
+        : "practice-char pending";
+      html += `<span class="${cls}">${escapeChar(char)}</span>`;
+      offset++;
+    });
+    if (caretPosition === offset) html += '<span class="typing-cursor" aria-hidden="true"></span>';
+    html += "</span>";
+  });
+
+  if (caretPosition === offset && !html.endsWith('aria-hidden="true"></span>')) {
+    html += '<span class="typing-cursor" aria-hidden="true"></span>';
+  }
+  $("practiceText").innerHTML = html;
+
+  const surface = $("practiceText");
+  const cursor = surface.querySelector(".typing-cursor");
   if (cursor) {
-    const surface = $("practiceText");
-    const sr = surface.getBoundingClientRect();
-    const cr = cursor.getBoundingClientRect();
-    if (cr.bottom > sr.bottom - 8) surface.scrollTop += cr.bottom - sr.bottom + 18;
-    else if (cr.top < sr.top + 8) surface.scrollTop = Math.max(0, surface.scrollTop - (sr.top - cr.top + 18));
+    const surfaceRect = surface.getBoundingClientRect();
+    const cursorRect = cursor.getBoundingClientRect();
+    if (cursorRect.bottom > surfaceRect.bottom - 8) {
+      surface.scrollTop += cursorRect.bottom - surfaceRect.bottom + 18;
+    } else if (cursorRect.top < surfaceRect.top + 8) {
+      surface.scrollTop = Math.max(0, surface.scrollTop - (surfaceRect.top - cursorRect.top + 18));
+    }
   }
 }
 
