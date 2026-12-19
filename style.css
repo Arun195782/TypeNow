@@ -523,3 +523,41 @@ body:not(.light){--bg:#1d2d26;--surface:#263a30;--surface2:#30463a;--text:#f3f2e
   #practice .practice-input-shell .practice-text { min-height:160px; padding:12px; font-size:18px; line-height:1.9; }
   #practice .practice-input-shell .practice-native-input { padding:12px; line-height:1.9; }
 }
+
+
+/* Practice: keep words intact and let the caret follow the rendered text flow. */
+#practice .practice-input-shell .practice-text {
+  white-space:normal!important;
+  overflow-wrap:normal!important;
+  word-break:normal!important;
+  line-height:1.8!important;
+  font-kerning:normal;
+  font-variant-ligatures:none;
+  letter-spacing:normal;
+  overflow-x:hidden;
+  overflow-y:auto;
+  max-height:230px;
+  scroll-behavior:auto;
+}
+#practice .practice-text .practice-word {
+  display:inline-block;
+  white-space:nowrap;
+  vertical-align:baseline;
+}
+#practice .practice-text .practice-char { white-space:pre; }
+#practice .practice-text .typing-cursor {
+  display:inline-block;
+  width:0;
+  height:1.15em;
+  margin-left:-1px;
+  vertical-align:-.16em;
+  border-left:2px solid #b88b43;
+  animation:typenow-caret 1s steps(2,start) infinite;
+}
+@media(max-width:560px) {
+  #practice .practice-input-shell .practice-text {
+    line-height:1.8!important;
+    max-height:230px;
+    font-size:18px;
+  }
+}
