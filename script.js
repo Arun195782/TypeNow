@@ -86,6 +86,8 @@ const BOOKS = [
 let page = "home";
 let duration = 60;
 let wpmSamples = [];
+let lastSampleCorrect = 0;
+let lastSampleSecond = 0;
 let targetWords = [];
 let speedTyped = "";
 let started = false;
@@ -180,6 +182,9 @@ function resetTest() {
   startTime = 0;
   $("time").textContent = "60";
   wpmSamples = [];
+  lastSampleCorrect = 0;
+  lastSampleSecond = 0;
+  timer = null;
   $("wpm").textContent = "0";
   $("accuracy").textContent = "100%";
   $("timerProgressFill").style.width = "0%";
@@ -268,11 +273,13 @@ function getTestStats() {
     if (i < target.length && input[i] === target[i]) correct++;
     else errors++;
   }
-  // Keep the elapsed duration available after finishTest() changes
-  // started to false. Otherwise the final WPM is incorrectly calculated as 0.
-  const elapsed = startTime > 0 ? (Date.now() - startTime) / 60000 : 0;
+  // Score the completed session against the fixed 60-second window.
+  // During the test, use actual elapsed time; after finish, freeze at 60s.
+  const elapsedSeconds = startTime > 0
+    ? Math.min(duration, finished ? duration : Math.max(0, (Date.now() - startTime) / 1000))
+    : 0;
   return {
-    wpm: elapsed > 0 ? Math.round(correct / 5 / elapsed) : 0,
+    wpm: elapsedSeconds > 0 ? Math.round(correct / 5 * 60 / elapsedSeconds) : 0,
     accuracy: input.length ? Math.round(correct / input.length * 100) : 100,
     errors,
     correct
@@ -292,17 +299,30 @@ function startTest() {
   started = true;
   startTime = Date.now();
   $("typingStatus").textContent = "Test in progress — keep a steady rhythm and focus on accuracy.";
+  // A single guarded interval drives the visible countdown and results clock.
+  // Date.now() keeps the countdown correct after background-tab throttling.
   timer = setInterval(() => {
-    const elapsed = Math.min(duration, (Date.now() - startTime) / 1000);
+    const elapsed = Math.min(duration, Math.max(0, (Date.now() - startTime) / 1000));
     const remaining = Math.max(0, Math.ceil(duration - elapsed));
     const progress = Math.min(100, Math.round(elapsed / duration * 100));
     $("time").textContent = remaining;
     $("timerProgressFill").style.width = progress + "%";
     $("timerProgress").setAttribute("aria-valuenow", String(progress));
     updateTest();
-    if (Math.floor(elapsed) > wpmSamples.length) wpmSamples.push({ second: Math.floor(elapsed), wpm: getTestStats().wpm });
-    if (remaining <= 0) finishTest();
-  }, 100);
+
+    // Record local, interval-based WPM rather than repeatedly plotting the
+    // cumulative session average. If a tab was throttled, span the missed seconds.
+    const sampleSecond = Math.min(duration, Math.floor(elapsed));
+    if (sampleSecond > lastSampleSecond) {
+      const stats = getTestStats();
+      const secondsPassed = sampleSecond - lastSampleSecond;
+      const newCorrect = Math.max(0, stats.correct - lastSampleCorrect);
+      wpmSamples.push({ second: sampleSecond, wpm: Math.round(newCorrect * 12 / secondsPassed) });
+      lastSampleCorrect = stats.correct;
+      lastSampleSecond = sampleSecond;
+    }
+    if (remaining === 0) finishTest();
+  }, 250);
 }
 
 function renderSpeedChart() {
@@ -324,6 +344,7 @@ function finishTest() {
   finished = true;
   started = false;
   clearInterval(timer);
+  timer = null;
   $("speedInput").disabled = true;
   const stats = getTestStats();
   $("finalWpm").textContent = stats.wpm;
