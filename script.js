@@ -210,9 +210,12 @@ function renderWords() {
     const wordTyped = input.slice(wordStart, Math.min(input.length, wordEnd));
     const hasError = [...wordTyped].some((char, i) => char !== word[i]);
     const completed = input.length >= wordEnd;
-    const isCurrent = input.length >= wordStart && input.length <= wordEnd;
+    // The active word follows the actual caret, not the total typed length.
+    // This keeps the next word visibly selected even at word boundaries or
+    // when the user moves the caret with the mobile keyboard.
+    const isCurrent = caretPosition >= wordStart && caretPosition <= wordEnd;
     let wordClass = completed ? (hasError ? "word-incorrect" : "word-correct") : "word-pending";
-    if (isCurrent && !completed) wordClass += " word-current";
+    if (isCurrent) wordClass += " word-current";
     let chars = [...word].map((char, i) => {
       const absolute = wordStart + i;
       let cls = "word-char";
