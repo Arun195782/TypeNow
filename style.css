@@ -356,3 +356,20 @@ body:not(.light){--bg:#1d2d26;--surface:#263a30;--surface2:#30463a;--text:#f3f2e
   border-radius: 5px;
 }
 #speed .typing-word.word-current .wrong { background: color-mix(in srgb,#e77b91 38%,transparent); }
+
+
+/* Release E3: explicit active-word label for mobile clarity. */
+#speed .current-word-indicator {
+  display:block;
+  margin:0 0 8px;
+  color:var(--accent);
+  font-size:11px;
+  font-weight:850;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+}
+#speed .typing-word.word-current {
+  background:color-mix(in srgb,#e0b85f 48%,var(--surface)) !important;
+  outline:2px solid color-mix(in srgb,#b88b43 55%,transparent);
+  outline-offset:1px;
+}
