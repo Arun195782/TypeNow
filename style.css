@@ -331,7 +331,7 @@ body:not(.light){--bg:#1d2d26;--surface:#263a30;--surface2:#30463a;--text:#f3f2e
   border:1px solid transparent; border-radius:10px; outline:0;
   background:transparent; color:transparent; -webkit-text-fill-color:transparent;
   caret-color:transparent; font:inherit; line-height:1.7; letter-spacing:inherit;
-  white-space:normal; overflow:hidden; opacity:1; cursor:text;
+  white-space:normal; overflow:hidden; opacity:0; cursor:text;
   user-select:text; -webkit-user-select:text;
 }
 .speed-native-input::selection { background:transparent; }
