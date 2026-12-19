@@ -320,3 +320,22 @@ body:not(.light){--bg:#1d2d26;--surface:#263a30;--surface2:#30463a;--text:#f3f2e
     line-height: 1.7;
   }
 }
+
+
+/* Release E: native mobile keyboard and caret-safe speed-test input */
+.speed-input-shell { position:relative; }
+.speed-input-shell #words { position:relative; z-index:1; pointer-events:none; }
+.speed-native-input {
+  position:absolute; inset:0; z-index:2; display:block; width:100%; height:100%;
+  box-sizing:border-box; margin:0; padding:14px 18px; resize:none;
+  border:1px solid transparent; border-radius:10px; outline:0;
+  background:transparent; color:transparent; -webkit-text-fill-color:transparent;
+  caret-color:transparent; font:inherit; line-height:1.7; letter-spacing:inherit;
+  white-space:normal; overflow:hidden; opacity:1; cursor:text;
+  user-select:text; -webkit-user-select:text;
+}
+.speed-native-input::selection { background:transparent; }
+.speed-native-input:disabled { pointer-events:none; }
+@media(max-width:560px) {
+  .speed-native-input { padding:12px 13px; line-height:1.7; }
+}
