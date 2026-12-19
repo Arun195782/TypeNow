@@ -197,6 +197,7 @@ function resetTest() {
 }
 
 function renderWords() {
+  if (!targetWords.length) generateWords();
   const input = speedTyped;
   const caretPosition = Math.max(0, Math.min($("speedInput").selectionStart ?? input.length, input.length));
   const target = targetWords.join(" ");
