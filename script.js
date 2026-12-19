@@ -406,24 +406,30 @@ function resetPractice() {
 
 
 function renderPractice() {
-    const input = practiceTyped;
-
-    $("practiceText").innerHTML = [...practiceTarget].map((char, index) => {
-        let className = "practice-char";
-
-        if (index < input.length) {
-            className += input[index] === char
-                ? " correct"
-                : " wrong";
-        } else if (index === input.length) {
-            className += " current";
-        }
-
-        const safeChar = char === " " ? "&nbsp;" : char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char === '"' ? "&quot;" : char === "'" ? "&#39;" : char;
-        return `<span class="${className}">${safeChar}</span>`;
-    }).join("");
+  const input = practiceTyped;
+  const caretPosition = Math.max(0, Math.min($("practiceInput").selectionStart ?? input.length, input.length));
+  const chars = [...practiceTarget];
+  const html = chars.map((char, index) => {
+    const cls = index < input.length
+      ? (input[index] === char ? "practice-char correct" : "practice-char wrong")
+      : "practice-char pending";
+    const caret = index === caretPosition
+      ? '<span class="typing-cursor" aria-hidden="true"></span>'
+      : "";
+    const safe = char === " " ? "&nbsp;" : char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char === '"' ? "&quot;" : char === "'" ? "&#39;" : char;
+    return caret + `<span class="${cls}">${safe}</span>`;
+  }).join("");
+  const endCaret = caretPosition === chars.length ? '<span class="typing-cursor" aria-hidden="true"></span>' : "";
+  $("practiceText").innerHTML = html + endCaret;
+  const cursor = $("practiceText").querySelector(".typing-cursor");
+  if (cursor) {
+    const surface = $("practiceText");
+    const sr = surface.getBoundingClientRect();
+    const cr = cursor.getBoundingClientRect();
+    if (cr.bottom > sr.bottom - 8) surface.scrollTop += cr.bottom - sr.bottom + 18;
+    else if (cr.top < sr.top + 8) surface.scrollTop = Math.max(0, surface.scrollTop - (sr.top - cr.top + 18));
+  }
 }
-
 
 function onPracticeTypingChange() {
   const input = practiceTyped;
@@ -431,7 +437,7 @@ function onPracticeTypingChange() {
   const elapsed = practiceStart ? (Date.now() - practiceStart) / 60000 : 0;
   let correct = 0;
   for (let i = 0; i < input.length; i++) {
-    if (input[i] === practiceTarget[i]) correct++;
+    if (i < practiceTarget.length && input[i] === practiceTarget[i]) correct++;
   }
   $("practiceWpm").textContent = elapsed > 0 ? Math.round(correct / 5 / elapsed) : 0;
   const accuracy = input.length ? Math.round(correct / input.length * 100) : 100;
@@ -442,10 +448,21 @@ function onPracticeTypingChange() {
   $("practiceProgressFill").style.width = progress + "%";
   $("practiceProgressBar").setAttribute("aria-valuenow", String(progress));
   $("practiceProgressLabel").textContent = progress === 100 ? "Exercise complete" : input.length ? "Keep your steady rhythm" : "Ready when you are";
-  $("practiceEncouragement").textContent = progress === 100 ? "Well done. You completed this exercise — take a moment to notice your progress." : input.length ? "Good work. Keep your attention on the next character." : "Start gently. There is no timer here.";
+  $("practiceEncouragement").textContent = progress === 100 ? "Well done. You completed this exercise — take a moment to notice your progress." : input.length ? "Good work. Keep your attention on the next character." : "Start gently. There is no time here.";
   renderPractice();
 }
-bindTypingSurface("practiceText", () => practiceTyped, value => { practiceTyped = value; }, onPracticeTypingChange);
+
+const practiceInput = $("practiceInput");
+practiceInput.addEventListener("input", () => {
+  practiceTyped = practiceInput.value;
+  onPracticeTypingChange();
+  requestAnimationFrame(renderPractice);
+});
+practiceInput.addEventListener("select", renderPractice);
+practiceInput.addEventListener("click", renderPractice);
+practiceInput.addEventListener("keyup", event => {
+  if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) renderPractice();
+});
 $("newPractice").addEventListener("click", resetPractice);
 $("resetPractice").addEventListener("click", resetPractice);
 $("practiceType").addEventListener("change", resetPractice);
