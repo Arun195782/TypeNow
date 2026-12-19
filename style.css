@@ -373,3 +373,25 @@ body:not(.light){--bg:#1d2d26;--surface:#263a30;--surface2:#30463a;--text:#f3f2e
   outline:2px solid color-mix(in srgb,#b88b43 55%,transparent);
   outline-offset:1px;
 }
+
+
+/* Release E4: keep the active-word label above the transparent mobile input layer. */
+#speed .current-word-indicator {
+  position:relative;
+  z-index:4;
+  min-height:22px;
+  padding:3px 8px;
+  margin:0 0 8px;
+  border-left:3px solid #b88b43;
+  border-radius:4px;
+  background:color-mix(in srgb,#e0b85f 24%,var(--surface));
+  color:var(--text);
+  line-height:1.4;
+}
+#speed .speed-native-input { z-index:2; }
+#speed .typing-word.word-current {
+  background:color-mix(in srgb,#e0b85f 52%,var(--surface)) !important;
+  outline:2px solid #b88b43;
+  outline-offset:1px;
+  border-radius:5px;
+}
