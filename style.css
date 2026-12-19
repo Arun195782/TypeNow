@@ -465,23 +465,61 @@ body:not(.light){--bg:#1d2d26;--surface:#263a30;--surface2:#30463a;--text:#f3f2e
 }
 
 
-/* Practice: native mobile keyboard with rendered character feedback */
-.practice-input-shell { position:relative; isolation:isolate; }
+/* Practice mobile typing: match the proven Speed Test overlay exactly.
+   The textarea receives Android keyboard input but is visually invisible;
+   the rendered passage remains the only visible typing surface. */
+#practice .practice-input-shell {
+  position:relative;
+  display:block;
+  isolation:isolate;
+  min-height:180px;
+}
 #practice .practice-input-shell .practice-text {
-  position:relative; z-index:2; pointer-events:none; overflow-y:auto;
-  color:var(--text); scrollbar-width:none;
+  position:relative;
+  z-index:2;
+  display:block;
+  box-sizing:border-box;
+  min-height:180px;
+  pointer-events:none;
+  overflow-y:auto;
+  color:var(--text)!important;
+  opacity:1!important;
+  visibility:visible!important;
+  scrollbar-width:none;
 }
 #practice .practice-input-shell .practice-text::-webkit-scrollbar { display:none; }
-.practice-native-input {
-  position:absolute; inset:0; z-index:1; display:block; width:100%; height:100%;
-  box-sizing:border-box; margin:0; padding:15px 18px; resize:none;
-  border:1px solid transparent; border-radius:14px; outline:0;
-  background:transparent; color:transparent; -webkit-text-fill-color:transparent;
-  caret-color:transparent; font:inherit; line-height:1.8; letter-spacing:inherit;
-  opacity:.01; overflow:auto; cursor:text; user-select:text; -webkit-user-select:text;
+#practice .practice-input-shell .practice-native-input {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  display:block;
+  width:100%;
+  height:100%;
+  box-sizing:border-box;
+  margin:0;
+  padding:22px;
+  resize:none;
+  border:1px solid transparent;
+  border-radius:14px;
+  outline:0;
+  background:transparent!important;
+  color:transparent!important;
+  -webkit-text-fill-color:transparent!important;
+  caret-color:transparent!important;
+  font:inherit;
+  line-height:2.05;
+  letter-spacing:.1px;
+  opacity:0!important;
+  overflow:auto;
+  cursor:text;
+  user-select:text;
+  -webkit-user-select:text;
 }
-.practice-native-input::selection { background:transparent; }
+#practice .practice-native-input::selection { background:transparent!important; }
 #practice .practice-text .practice-char.correct { color:#397c55!important; font-weight:700; }
 #practice .practice-text .practice-char.wrong { color:#bd304d!important; background:#f5cbd2!important; text-decoration:underline; text-underline-offset:3px; }
 #practice .practice-text .typing-cursor { display:inline-block; width:0; height:1.15em; vertical-align:-.16em; border-left:3px solid #b88b43; animation:typenow-caret 1s steps(2,start) infinite; }
-@media(max-width:560px) { .practice-native-input { padding:12px; line-height:1.8; } }
+@media(max-width:560px) {
+  #practice .practice-input-shell .practice-text { min-height:160px; padding:12px; font-size:18px; line-height:1.9; }
+  #practice .practice-input-shell .practice-native-input { padding:12px; line-height:1.9; }
+}
