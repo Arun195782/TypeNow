@@ -408,14 +408,14 @@ function resetPractice() {
 function renderPractice() {
   const input = practiceTyped;
   const caretPosition = Math.max(0, Math.min($("practiceInput").selectionStart ?? input.length, input.length));
-  const tokens = practiceTarget.match(/\\s+|\\S+/g) || [];
+  const tokens = practiceTarget.match(/\s+|\S+/g) || [];
   let offset = 0;
   const escapeChar = char => char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char === '"' ? "&quot;" : char === "'" ? "&#39;" : char;
   let html = "";
 
   tokens.forEach(token => {
     const tokenStart = offset;
-    if (/^\\s+$/.test(token)) {
+    if (/^\s+$/.test(token)) {
       for (let i = 0; i < token.length; i++) {
         if (caretPosition === offset) html += '<span class="typing-cursor" aria-hidden="true"></span>';
         html += " ";
