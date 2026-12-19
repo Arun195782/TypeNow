@@ -186,8 +186,11 @@ function resetTest() {
   $("timerProgress").setAttribute("aria-valuenow", "0");
   $("typingStatus").textContent = "One-minute test. Your first keystroke starts the timer.";
   speedTyped = "";
+  $("speedInput").value = "";
+  $("speedInput").disabled = false;
   $("words").scrollTop = 0;
-  $("words").contentEditable = "true";
+  $("speedInput").disabled = false;
+  $("speedInput").value = "";
   $("result").classList.add("hidden");
   generateWords();
   renderWords();
@@ -195,6 +198,7 @@ function resetTest() {
 
 function renderWords() {
   const input = speedTyped;
+  const caretPosition = Math.max(0, Math.min($("speedInput").selectionStart ?? input.length, input.length));
   const target = targetWords.join(" ");
   let offset = 0;
   const escapeChar = char => char === " " ? "&nbsp;" : char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char;
@@ -212,13 +216,14 @@ function renderWords() {
       const absolute = wordStart + i;
       let cls = "word-char";
       if (absolute < input.length) cls += input[absolute] === char ? " correct" : " wrong";
-      if (absolute === input.length) cls += " cursor-char";
+      if (absolute === caretPosition) cls += " cursor-char";
       return `<span class="${cls}">${escapeChar(char)}</span>`;
     }).join("");
-    if (input.length === wordEnd) chars += `<span class="typing-cursor" aria-hidden="true"></span>`;
+    if (caretPosition === wordEnd) chars += `<span class="typing-cursor" aria-hidden="true"></span>`;
     offset = wordEnd + 1;
     return `<span class="typing-word ${wordClass}">${chars}</span>${wordIndex < targetWords.length - 1 ? '<span class="word-space"> </span>' : ''}`;
   }).join("");
+  if (caretPosition === input.length && !html.includes("typing-cursor")) html += '<span class="typing-cursor" aria-hidden="true"></span>';
   $("words").innerHTML = html;
   // Keep a fixed two-line viewport. Move the viewport by one line only when
   // the caret reaches the next line; avoid scrollIntoView() page jumps.
@@ -304,7 +309,7 @@ function finishTest() {
   finished = true;
   started = false;
   clearInterval(timer);
-  $("words").contentEditable = "false";
+  $("speedInput").disabled = true;
   const stats = getTestStats();
   $("finalWpm").textContent = stats.wpm;
   $("finalAccuracy").textContent = stats.accuracy + "%";
@@ -333,8 +338,25 @@ function onSpeedTypingChange() {
   // The session ends only when the 60-second timer expires, never when the
   // currently rendered prompt reaches its end.
 }
-bindTypingSurface("words", () => speedTyped, value => { speedTyped = value; }, onSpeedTypingChange, {
-  onTab: resetTest
+const speedInput = $("speedInput");
+speedInput.addEventListener("input", () => {
+  if (finished) return;
+  speedTyped = speedInput.value;
+  onSpeedTypingChange();
+});
+speedInput.addEventListener("keydown", event => {
+  if (event.key === "Tab") {
+    event.preventDefault();
+    resetTest();
+    speedInput.focus();
+  }
+});
+speedInput.addEventListener("paste", () => {
+  // The native input event handles pasted text and keeps the caret position.
+});
+speedInput.addEventListener("click", renderWords);
+speedInput.addEventListener("keyup", event => {
+  if (["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) renderWords();
 });
 
 $("restartBtn").addEventListener("click", resetTest);
