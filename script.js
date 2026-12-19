@@ -220,8 +220,10 @@ function renderWords() {
       const absolute = wordStart + i;
       let cls = "word-char";
       if (absolute < input.length) cls += input[absolute] === char ? " correct" : " wrong";
-      if (absolute === caretPosition) cls += " cursor-char";
-      return `<span class="${cls}">${escapeChar(char)}</span>`;
+      const caret = absolute === caretPosition
+        ? '<span class="typing-cursor" aria-hidden="true"></span>'
+        : "";
+      return `${caret}<span class="${cls}">${escapeChar(char)}</span>`;
     }).join("");
     if (caretPosition === wordEnd) chars += `<span class="typing-cursor" aria-hidden="true"></span>`;
     offset = wordEnd + 1;
@@ -356,7 +358,10 @@ speedInput.addEventListener("input", () => {
   if (finished) return;
   speedTyped = speedInput.value;
   onSpeedTypingChange();
+  // Re-read Android's finalized textarea caret on the next paint.
+  requestAnimationFrame(renderWords);
 });
+speedInput.addEventListener("select", renderWords);
 speedInput.addEventListener("keydown", event => {
   if (event.key === "Tab") {
     event.preventDefault();
