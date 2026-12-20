@@ -94,6 +94,8 @@ let started = false;
 let finished = false;
 let startTime = 0;
 let timer = null;
+let speedComposing = false;
+let practiceComposing = false;
 let bookIndex = 0;
 let passageIndex = 0;
 let bookStart = 0;
@@ -179,6 +181,7 @@ function resetTest() {
   clearInterval(timer);
   started = false;
   finished = false;
+  speedComposing = false;
   startTime = 0;
   $("time").textContent = "60";
   wpmSamples = [];
@@ -375,11 +378,19 @@ function onSpeedTypingChange() {
   // currently rendered prompt reaches its end.
 }
 const speedInput = $("speedInput");
-speedInput.addEventListener("input", () => {
+speedInput.addEventListener("compositionstart", () => { speedComposing = true; });
+speedInput.addEventListener("compositionend", () => {
+  speedComposing = false;
   if (finished) return;
   speedTyped = speedInput.value;
   onSpeedTypingChange();
-  // Re-read Android's finalized textarea caret on the next paint.
+  requestAnimationFrame(renderWords);
+});
+speedInput.addEventListener("input", () => {
+  if (finished || speedComposing) return;
+  speedTyped = speedInput.value;
+  onSpeedTypingChange();
+  // Re-read the native caret on the next paint after committed input.
   requestAnimationFrame(renderWords);
 });
 speedInput.addEventListener("select", renderWords);
@@ -413,6 +424,7 @@ function resetPractice() {
     ? options[Math.floor(Math.random() * options.length)]
     : options;
   practiceStart = 0;
+  practiceComposing = false;
   practiceTyped = "";
   $("practiceWpm").textContent = "0";
   $("practiceAccuracy").textContent = "100%";
@@ -498,7 +510,15 @@ function onPracticeTypingChange() {
 }
 
 const practiceInput = $("practiceInput");
+practiceInput.addEventListener("compositionstart", () => { practiceComposing = true; });
+practiceInput.addEventListener("compositionend", () => {
+  practiceComposing = false;
+  practiceTyped = practiceInput.value;
+  onPracticeTypingChange();
+  requestAnimationFrame(renderPractice);
+});
 practiceInput.addEventListener("input", () => {
+  if (practiceComposing) return;
   practiceTyped = practiceInput.value;
   onPracticeTypingChange();
   requestAnimationFrame(renderPractice);
