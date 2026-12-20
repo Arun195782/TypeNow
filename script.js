@@ -345,11 +345,12 @@ function renderSpeedChart() {
 function finishTest() {
   if (finished) return;
   finished = true;
-  started = false;
   clearInterval(timer);
   timer = null;
   $("speedInput").disabled = true;
+  // Capture final statistics while the running state is still intact.
   const stats = getTestStats();
+  started = false;
   $("finalWpm").textContent = stats.wpm;
   $("finalAccuracy").textContent = stats.accuracy + "%";
   $("finalErrors").textContent = stats.errors;
