@@ -427,6 +427,9 @@ function resetPractice() {
   practiceStart = 0;
   practiceComposing = false;
   practiceTyped = "";
+  // Clear the native textarea as well as the rendered state. Otherwise the
+  // next input event can reintroduce characters from the previous exercise.
+  $("practiceInput").value = "";
   $("practiceWpm").textContent = "0";
   $("practiceAccuracy").textContent = "100%";
   $("practiceCharacters").textContent = "0";
