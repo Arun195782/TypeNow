@@ -100,6 +100,7 @@ let bookIndex = 0;
 let passageIndex = 0;
 let bookStart = 0;
 let bookTyped = "";
+let bookComposing = false;
 
 const storage = {
   get(key, fallback) {
@@ -569,6 +570,9 @@ function openBook() {
 function renderBookPassage() {
   bookStart = 0;
   bookTyped = "";
+  bookComposing = false;
+  $("bookInput").value = "";
+  $("bookInput").disabled = false;
   renderBookTyping();
   $("bookWpm").textContent = "0";
   $("bookAccuracy").textContent = "100%";
@@ -578,11 +582,16 @@ function renderBookPassage() {
 function renderBookTyping() {
   const target = BOOKS[bookIndex].passages[passageIndex];
   const input = bookTyped;
-  $("bookInput").innerHTML = [...target].map((char, index) => {
-    const cls = index < input.length ? (input[index] === char ? "correct" : "wrong") : index === input.length ? "current" : "";
-    const safe = char === " " ? "&nbsp;" : char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char;
-    return `<span class="${cls}">${safe}</span>`;
-  }).join("");
+  const caret = Math.max(0, Math.min($("bookInput").selectionStart ?? input.length, input.length));
+  const escapeChar = char => char === " " ? "&nbsp;" : char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char;
+  let html = "";
+  for (let i = 0; i <= target.length; i++) {
+    if (i === caret) html += '<span class="typing-cursor" aria-hidden="true"></span>';
+    if (i === target.length) break;
+    const cls = i < input.length ? (input[i] === target[i] ? "practice-char correct" : "practice-char wrong") : "practice-char";
+    html += '<span class="' + cls + '">' + escapeChar(target[i]) + '</span>';
+  }
+  $("bookText").innerHTML = html;
 }
 
 function onBookTypingChange() {
@@ -600,8 +609,26 @@ function onBookTypingChange() {
     Math.min(100, Math.round(input.length / target.length * 100)) + "%";
   renderBookTyping();
 }
-bindTypingSurface("bookInput", () => bookTyped, value => { bookTyped = value; }, onBookTypingChange);
-$("bookInput").addEventListener("focus", () => {
+const bookInput = $("bookInput");
+bookInput.addEventListener("compositionstart", () => { bookComposing = true; });
+bookInput.addEventListener("compositionend", () => {
+  bookComposing = false;
+  bookTyped = bookInput.value;
+  onBookTypingChange();
+  requestAnimationFrame(renderBookTyping);
+});
+bookInput.addEventListener("input", () => {
+  if (bookComposing) return;
+  bookTyped = bookInput.value;
+  onBookTypingChange();
+  requestAnimationFrame(renderBookTyping);
+});
+bookInput.addEventListener("select", renderBookTyping);
+bookInput.addEventListener("click", renderBookTyping);
+bookInput.addEventListener("keyup", event => {
+  if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) renderBookTyping();
+});
+bookInput.addEventListener("focus", () => {
   if (!bookStart) bookStart = Date.now();
 });
 
