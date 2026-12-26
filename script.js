@@ -1,5 +1,36 @@
 const $ = id => document.getElementById(id);
 
+// All typing activities use one editable surface: the target text and typed
+// characters are rendered together, with the caret kept at the end.
+function writeTypingSurface(id, value = "") {
+  $(id).textContent = value;
+}
+function bindTypingSurface(id, getValue, setValue, onChange, options = {}) {
+  const el = $(id);
+  el.addEventListener("keydown", event => {
+    if (event.key === "Tab" && options.onTab) {
+      event.preventDefault();
+      options.onTab();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    let value = getValue();
+    if (event.key === "Backspace") value = value.slice(0, -1);
+    else if (event.key === "Enter" && options.allowNewline) value += "\n";
+    else if (event.key.length === 1) value += event.key;
+    else return;
+    setValue(value);
+    onChange();
+  });
+  el.addEventListener("paste", event => {
+    event.preventDefault();
+    const pasted = event.clipboardData.getData("text/plain");
+    setValue(getValue() + (options.allowNewline ? pasted : pasted.replace(/[\r\n]+/g, " ")));
+    onChange();
+  });
+}
+
 const WORDS = (
   "the quick brown fox jumps over the lazy dog " +
   "practice makes progress every day " +
@@ -53,15 +84,23 @@ const BOOKS = [
 ];
 
 let page = "home";
-let duration = 15;
+let duration = 60;
+let wpmSamples = [];
+let lastSampleCorrect = 0;
+let lastSampleSecond = 0;
 let targetWords = [];
+let speedTyped = "";
 let started = false;
 let finished = false;
 let startTime = 0;
 let timer = null;
+let speedComposing = false;
+let practiceComposing = false;
 let bookIndex = 0;
 let passageIndex = 0;
 let bookStart = 0;
+let bookTyped = "";
+let bookComposing = false;
 
 const storage = {
   get(key, fallback) {
@@ -113,51 +152,124 @@ function setTheme(theme) {
   $("themeBtn").textContent = theme === "light" ? "🌙" : "☀️";
   storage.set("typenow-theme", theme);
 }
-setTheme(storage.get("typenow-theme", "dark"));
+setTheme(storage.get("typenow-theme", "light"));
 $("themeBtn").addEventListener("click", () => {
   setTheme(document.body.classList.contains("light") ? "dark" : "light");
 });
 
 // Speed test
-function generateWords() {
-  targetWords = [];
-  for (let i = 0; i < 50; i++) {
+function appendWords(count = 250) {
+  for (let i = 0; i < count; i++) {
     targetWords.push(WORDS[Math.floor(Math.random() * WORDS.length)]);
   }
+}
+
+function generateWords() {
+  // Start with a large prompt and extend it automatically as the user types.
+  // The 60-second timer, not the end of the prompt, controls test completion.
+  targetWords = [];
+  appendWords(250);
+}
+
+function ensureWordsAvailable() {
+  const targetLength = targetWords.join(" ").length;
+  const remainingCharacters = targetLength - speedTyped.length;
+  // Add another batch well before the user reaches the end of the current text.
+  if (remainingCharacters < 900) appendWords(250);
 }
 
 function resetTest() {
   clearInterval(timer);
   started = false;
   finished = false;
+  speedComposing = false;
   startTime = 0;
-  $("time").textContent = duration;
+  $("time").textContent = "60";
+  wpmSamples = [];
+  lastSampleCorrect = 0;
+  lastSampleSecond = 0;
+  timer = null;
   $("wpm").textContent = "0";
   $("accuracy").textContent = "100%";
-  $("typingInput").value = "";
-  $("typingInput").disabled = false;
+  $("timerProgressFill").style.width = "0%";
+  $("timerProgress").setAttribute("aria-valuenow", "0");
+  $("typingStatus").textContent = "One-minute test. Your first keystroke starts the timer.";
+  speedTyped = "";
+  $("speedInput").value = "";
+  $("speedInput").disabled = false;
+  $("words").scrollTop = 0;
+  $("speedInput").disabled = false;
+  $("speedInput").value = "";
   $("result").classList.add("hidden");
   generateWords();
   renderWords();
 }
 
 function renderWords() {
-  const input = $("typingInput").value;
-  const typedWords = input.split(" ");
-  $("words").innerHTML = targetWords.map((word, index) => {
-    let className = "";
-    if (index < typedWords.length) {
-      className = typedWords[index] === word ? "correct" : "wrong";
+  if (!targetWords.length) generateWords();
+  const input = speedTyped;
+  const caretPosition = Math.max(0, Math.min($("speedInput").selectionStart ?? input.length, input.length));
+  const target = targetWords.join(" ");
+  let offset = 0;
+  const escapeChar = char => char === " " ? "&nbsp;" : char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char;
+  const html = target.split(" ").map((word, wordIndex) => {
+    const wordStart = offset;
+    const wordEnd = wordStart + word.length;
+    const typedInWord = Math.max(0, Math.min(word.length, input.length - wordStart));
+    const wordTyped = input.slice(wordStart, Math.min(input.length, wordEnd));
+    const hasError = [...wordTyped].some((char, i) => char !== word[i]);
+    const completed = input.length >= wordEnd;
+    // The active word follows the actual caret, not the total typed length.
+    // This keeps the next word visibly selected even at word boundaries or
+    // when the user moves the caret with the mobile keyboard.
+    const isCurrent = caretPosition >= wordStart && caretPosition <= wordEnd;
+    let wordClass = completed ? (hasError ? "word-incorrect" : "word-correct") : "word-pending";
+    if (isCurrent) wordClass += " word-current";
+    let chars = [...word].map((char, i) => {
+      const absolute = wordStart + i;
+      let cls = "word-char";
+      if (absolute < input.length) cls += input[absolute] === char ? " correct" : " wrong";
+      const caret = absolute === caretPosition
+        ? '<span class="typing-cursor" aria-hidden="true"></span>'
+        : "";
+      return `${caret}<span class="${cls}">${escapeChar(char)}</span>`;
+    }).join("");
+    if (caretPosition === wordEnd) chars += `<span class="typing-cursor" aria-hidden="true"></span>`;
+    offset = wordEnd + 1;
+    return `<span class="typing-word ${wordClass}">${chars}</span>${wordIndex < targetWords.length - 1 ? '<span class="word-space"> </span>' : ''}`;
+  }).join("");
+  if (caretPosition === input.length && !html.includes("typing-cursor")) html += '<span class="typing-cursor" aria-hidden="true"></span>';
+  $("words").innerHTML = html;
+  let activeWord = targetWords[targetWords.length - 1] || "";
+  let activeOffset = 0;
+  for (const word of targetWords) {
+    const end = activeOffset + word.length;
+    if (caretPosition <= end) { activeWord = word; break; }
+    activeOffset = end + 1;
+  }
+  const indicator = $("currentWordIndicator");
+  if (indicator) indicator.textContent = "NOW TYPING: " + activeWord;
+  // Keep a fixed two-line viewport. Move the viewport by one line only when
+  // the caret reaches the next line; avoid scrollIntoView() page jumps.
+  const surface = $("words");
+  const cursor = surface.querySelector(".cursor-char, .typing-cursor");
+  if (cursor) {
+    const surfaceRect = surface.getBoundingClientRect();
+    const cursorRect = cursor.getBoundingClientRect();
+    const style = getComputedStyle(surface);
+    const lineHeight = parseFloat(style.lineHeight) || 40;
+    const topLimit = surfaceRect.top + parseFloat(style.paddingTop || 0);
+    const bottomLimit = surfaceRect.bottom - parseFloat(style.paddingBottom || 0);
+    if (cursorRect.bottom > bottomLimit - 2) {
+      surface.scrollTop += lineHeight;
+    } else if (cursorRect.top < topLimit + 2) {
+      surface.scrollTop = Math.max(0, surface.scrollTop - lineHeight);
     }
-    if (index === typedWords.length - 1 && !input.endsWith(" ")) {
-      className += " current";
-    }
-    return `<span class="${className}">${word}</span>`;
-  }).join(" ");
+  }
 }
 
 function getTestStats() {
-  const input = $("typingInput").value;
+  const input = speedTyped;
   const target = targetWords.join(" ");
   let correct = 0;
   let errors = 0;
@@ -165,9 +277,13 @@ function getTestStats() {
     if (i < target.length && input[i] === target[i]) correct++;
     else errors++;
   }
-  const elapsed = started ? (Date.now() - startTime) / 60000 : 0;
+  // Score the completed session against the fixed 60-second window.
+  // During the test, use actual elapsed time; after finish, freeze at 60s.
+  const elapsedSeconds = startTime > 0
+    ? Math.min(duration, finished ? duration : Math.max(0, (Date.now() - startTime) / 1000))
+    : 0;
   return {
-    wpm: elapsed > 0 ? Math.round(correct / 5 / elapsed) : 0,
+    wpm: elapsedSeconds > 0 ? Math.round(correct / 5 * 60 / elapsedSeconds) : 0,
     accuracy: input.length ? Math.round(correct / input.length * 100) : 100,
     errors,
     correct
@@ -178,69 +294,130 @@ function updateTest() {
   const stats = getTestStats();
   $("wpm").textContent = stats.wpm;
   $("accuracy").textContent = stats.accuracy + "%";
-  renderWords();
+  $("wpm").setAttribute("aria-label", `${stats.wpm} words per minute`);
+  $("accuracy").setAttribute("aria-label", `${stats.accuracy} percent accuracy`);
 }
 
 function startTest() {
   if (started || finished) return;
   started = true;
   startTime = Date.now();
+  $("typingStatus").textContent = "Test in progress — keep a steady rhythm and focus on accuracy.";
+  // A single guarded interval drives the visible countdown and results clock.
+  // Date.now() keeps the countdown correct after background-tab throttling.
   timer = setInterval(() => {
-    const elapsed = (Date.now() - startTime) / 1000;
+    const elapsed = Math.min(duration, Math.max(0, (Date.now() - startTime) / 1000));
     const remaining = Math.max(0, Math.ceil(duration - elapsed));
+    const progress = Math.min(100, Math.round(elapsed / duration * 100));
     $("time").textContent = remaining;
+    $("timerProgressFill").style.width = progress + "%";
+    $("timerProgress").setAttribute("aria-valuenow", String(progress));
     updateTest();
-    if (remaining <= 0) finishTest();
-  }, 100);
+
+    // Record local, interval-based WPM rather than repeatedly plotting the
+    // cumulative session average. If a tab was throttled, span the missed seconds.
+    const sampleSecond = Math.min(duration, Math.floor(elapsed));
+    if (sampleSecond > lastSampleSecond) {
+      const stats = getTestStats();
+      const secondsPassed = sampleSecond - lastSampleSecond;
+      const newCorrect = Math.max(0, stats.correct - lastSampleCorrect);
+      wpmSamples.push({ second: sampleSecond, wpm: Math.round(newCorrect * 12 / secondsPassed) });
+      lastSampleCorrect = stats.correct;
+      lastSampleSecond = sampleSecond;
+    }
+    if (remaining === 0) finishTest();
+  }, 250);
+}
+
+function renderSpeedChart() {
+  const samples = [{ second: 0, wpm: 0 }, ...wpmSamples];
+  const finalWpm = getTestStats().wpm;
+  samples.push({ second: 60, wpm: finalWpm });
+  const maxWpm = Math.max(20, ...samples.map(point => point.wpm));
+  const points = samples.map(point => {
+    const x = Math.max(0, Math.min(600, point.second / 60 * 600));
+    const y = 125 - (Math.max(0, point.wpm) / maxWpm) * 105;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  $("speedChartLine").setAttribute("points", points);
+  $("speedChart").setAttribute("aria-label", `Typing speed graph ending at ${finalWpm} words per minute`);
 }
 
 function finishTest() {
   if (finished) return;
   finished = true;
-  started = false;
   clearInterval(timer);
-  $("typingInput").disabled = true;
+  timer = null;
+  $("speedInput").disabled = true;
+  // Capture final statistics while the running state is still intact.
   const stats = getTestStats();
+  started = false;
   $("finalWpm").textContent = stats.wpm;
   $("finalAccuracy").textContent = stats.accuracy + "%";
   $("finalErrors").textContent = stats.errors;
+  $("finalCorrect").textContent = stats.correct;
+  $("time").textContent = "0";
+  renderSpeedChart();
+  $("timerProgressFill").style.width = "100%";
+  $("timerProgress").setAttribute("aria-valuenow", "100");
+  $("typingStatus").textContent = "Session complete. Review your results below.";
+  $("resultMessage").textContent = stats.accuracy >= 98
+    ? "Excellent accuracy. Keep building on this steady rhythm."
+    : stats.accuracy >= 90
+      ? "Good work. A little more attention to accuracy can make you even stronger."
+      : "Slow down slightly and focus on each character. Accuracy builds lasting speed.";
   $("result").classList.remove("hidden");
-  saveHistory({
-    date: new Date().toLocaleString(),
-    duration,
-    wpm: stats.wpm,
-    accuracy: stats.accuracy
-  });
+  saveHistory({ date: new Date().toLocaleString(), duration: 60, wpm: stats.wpm, accuracy: stats.accuracy });
 }
 
-$("typingInput").addEventListener("input", () => {
+function onSpeedTypingChange() {
   if (finished) return;
-  if (!started && $("typingInput").value.length > 0) startTest();
+  if (!started && speedTyped.length > 0) startTest();
+  ensureWordsAvailable();
   updateTest();
-  if ($("typingInput").value.length >= targetWords.join(" ").length) finishTest();
+  renderWords();
+  // The session ends only when the 60-second timer expires, never when the
+  // currently rendered prompt reaches its end.
+}
+const speedInput = $("speedInput");
+speedInput.addEventListener("compositionstart", () => { speedComposing = true; });
+speedInput.addEventListener("compositionend", () => {
+  speedComposing = false;
+  if (finished) return;
+  speedTyped = speedInput.value;
+  onSpeedTypingChange();
+  requestAnimationFrame(renderWords);
 });
-
-$("typingInput").addEventListener("keydown", event => {
+speedInput.addEventListener("input", () => {
+  if (finished || speedComposing) return;
+  speedTyped = speedInput.value;
+  onSpeedTypingChange();
+  // Re-read the native caret on the next paint after committed input.
+  requestAnimationFrame(renderWords);
+});
+speedInput.addEventListener("select", renderWords);
+speedInput.addEventListener("keydown", event => {
   if (event.key === "Tab") {
     event.preventDefault();
     resetTest();
+    speedInput.focus();
   }
 });
-
-document.querySelectorAll("[data-duration]").forEach(button => {
-  button.addEventListener("click", () => {
-    duration = Number(button.dataset.duration);
-    document.querySelectorAll("[data-duration]").forEach(item => {
-      item.classList.toggle("active", item === button);
-    });
-    resetTest();
-  });
+speedInput.addEventListener("paste", () => {
+  // The native input event handles pasted text and keeps the caret position.
 });
+speedInput.addEventListener("click", renderWords);
+speedInput.addEventListener("keyup", event => {
+  if (["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) renderWords();
+});
+
 $("restartBtn").addEventListener("click", resetTest);
 $("tryAgain").addEventListener("click", resetTest);
+$("practiceAccuracyBtn").addEventListener("click", () => showPage("practice"));
 
 // Practice
 let practiceTarget = "";
+let practiceTyped = "";
 let practiceStart = 0;
 
 function resetPractice() {
@@ -249,44 +426,112 @@ function resetPractice() {
     ? options[Math.floor(Math.random() * options.length)]
     : options;
   practiceStart = 0;
+  practiceComposing = false;
+  practiceTyped = "";
+  // Clear the native textarea as well as the rendered state. Otherwise the
+  // next input event can reintroduce characters from the previous exercise.
   $("practiceInput").value = "";
   $("practiceWpm").textContent = "0";
   $("practiceAccuracy").textContent = "100%";
+  $("practiceCharacters").textContent = "0";
+  $("practiceProgressLabel").textContent = "Ready when you are";
+  $("practiceProgressText").textContent = "0%";
+  $("practiceProgressFill").style.width = "0%";
+  $("practiceProgressBar").setAttribute("aria-valuenow", "0");
+  $("practiceEncouragement").textContent = "Start gently. There is no timer here.";
   renderPractice();
 }
 
 
 function renderPractice() {
-    const input = $("practiceInput").value;
+  const input = practiceTyped;
+  const caretPosition = Math.max(0, Math.min($("practiceInput").selectionStart ?? input.length, input.length));
+  const tokens = practiceTarget.match(/\s+|\S+/g) || [];
+  let offset = 0;
+  const escapeChar = char => char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char === '"' ? "&quot;" : char === "'" ? "&#39;" : char;
+  let html = "";
 
-    $("practiceText").innerHTML = [...practiceTarget].map((char, index) => {
-        let className = "practice-char";
+  tokens.forEach(token => {
+    const tokenStart = offset;
+    if (/^\s+$/.test(token)) {
+      for (let i = 0; i < token.length; i++) {
+        if (caretPosition === offset) html += '<span class="typing-cursor" aria-hidden="true"></span>';
+        html += " ";
+        offset++;
+      }
+      return;
+    }
 
-        if (index < input.length) {
-            className += input[index] === char
-                ? " correct"
-                : " wrong";
-        } else if (index === input.length) {
-            className += " current";
-        }
+    html += '<span class="practice-word">';
+    [...token].forEach((char, i) => {
+      if (caretPosition === offset) html += '<span class="typing-cursor" aria-hidden="true"></span>';
+      const cls = offset < input.length
+        ? (input[offset] === char ? "practice-char correct" : "practice-char wrong")
+        : "practice-char pending";
+      html += `<span class="${cls}">${escapeChar(char)}</span>`;
+      offset++;
+    });
+    if (caretPosition === offset) html += '<span class="typing-cursor" aria-hidden="true"></span>';
+    html += "</span>";
+  });
 
-        return `<span class="${className}">${char === " " ? "&nbsp;" : char}</span>`;
-    }).join("");
+  if (caretPosition === offset && !html.endsWith('aria-hidden="true"></span>')) {
+    html += '<span class="typing-cursor" aria-hidden="true"></span>';
+  }
+  $("practiceText").innerHTML = html;
+
+  const surface = $("practiceText");
+  const cursor = surface.querySelector(".typing-cursor");
+  if (cursor) {
+    const surfaceRect = surface.getBoundingClientRect();
+    const cursorRect = cursor.getBoundingClientRect();
+    if (cursorRect.bottom > surfaceRect.bottom - 8) {
+      surface.scrollTop += cursorRect.bottom - surfaceRect.bottom + 18;
+    } else if (cursorRect.top < surfaceRect.top + 8) {
+      surface.scrollTop = Math.max(0, surface.scrollTop - (surfaceRect.top - cursorRect.top + 18));
+    }
+  }
 }
 
-
-$("practiceInput").addEventListener("input", () => {
-  const input = $("practiceInput").value;
+function onPracticeTypingChange() {
+  const input = practiceTyped;
   if (input.length && !practiceStart) practiceStart = Date.now();
   const elapsed = practiceStart ? (Date.now() - practiceStart) / 60000 : 0;
   let correct = 0;
   for (let i = 0; i < input.length; i++) {
-    if (input[i] === practiceTarget[i]) correct++;
+    if (i < practiceTarget.length && input[i] === practiceTarget[i]) correct++;
   }
   $("practiceWpm").textContent = elapsed > 0 ? Math.round(correct / 5 / elapsed) : 0;
-  $("practiceAccuracy").textContent =
-    input.length ? Math.round(correct / input.length * 100) + "%" : "100%";
+  const accuracy = input.length ? Math.round(correct / input.length * 100) : 100;
+  const progress = practiceTarget.length ? Math.min(100, Math.round(input.length / practiceTarget.length * 100)) : 0;
+  $("practiceAccuracy").textContent = accuracy + "%";
+  $("practiceCharacters").textContent = input.length;
+  $("practiceProgressText").textContent = progress + "%";
+  $("practiceProgressFill").style.width = progress + "%";
+  $("practiceProgressBar").setAttribute("aria-valuenow", String(progress));
+  $("practiceProgressLabel").textContent = progress === 100 ? "Exercise complete" : input.length ? "Keep your steady rhythm" : "Ready when you are";
+  $("practiceEncouragement").textContent = progress === 100 ? "Well done. You completed this exercise — take a moment to notice your progress." : input.length ? "Good work. Keep your attention on the next character." : "Start gently. There is no time here.";
   renderPractice();
+}
+
+const practiceInput = $("practiceInput");
+practiceInput.addEventListener("compositionstart", () => { practiceComposing = true; });
+practiceInput.addEventListener("compositionend", () => {
+  practiceComposing = false;
+  practiceTyped = practiceInput.value;
+  onPracticeTypingChange();
+  requestAnimationFrame(renderPractice);
+});
+practiceInput.addEventListener("input", () => {
+  if (practiceComposing) return;
+  practiceTyped = practiceInput.value;
+  onPracticeTypingChange();
+  requestAnimationFrame(renderPractice);
+});
+practiceInput.addEventListener("select", renderPractice);
+practiceInput.addEventListener("click", renderPractice);
+practiceInput.addEventListener("keyup", event => {
+  if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) renderPractice();
 });
 $("newPractice").addEventListener("click", resetPractice);
 $("resetPractice").addEventListener("click", resetPractice);
@@ -323,15 +568,34 @@ function openBook() {
 }
 
 function renderBookPassage() {
-  $("bookPassage").textContent = BOOKS[bookIndex].passages[passageIndex];
+  bookStart = 0;
+  bookTyped = "";
+  bookComposing = false;
   $("bookInput").value = "";
+  $("bookInput").disabled = false;
+  renderBookTyping();
   $("bookWpm").textContent = "0";
   $("bookAccuracy").textContent = "100%";
   $("bookProgress").textContent = "0%";
 }
 
-$("bookInput").addEventListener("input", () => {
-  const input = $("bookInput").value;
+function renderBookTyping() {
+  const target = BOOKS[bookIndex].passages[passageIndex];
+  const input = bookTyped;
+  const caret = Math.max(0, Math.min($("bookInput").selectionStart ?? input.length, input.length));
+  const escapeChar = char => char === " " ? "&nbsp;" : char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char;
+  let html = "";
+  for (let i = 0; i <= target.length; i++) {
+    if (i === caret) html += '<span class="typing-cursor" aria-hidden="true"></span>';
+    if (i === target.length) break;
+    const cls = i < input.length ? (input[i] === target[i] ? "practice-char correct" : "practice-char wrong") : "practice-char";
+    html += '<span class="' + cls + '">' + escapeChar(target[i]) + '</span>';
+  }
+  $("bookText").innerHTML = html;
+}
+
+function onBookTypingChange() {
+  const input = bookTyped;
   const target = BOOKS[bookIndex].passages[passageIndex];
   let correct = 0;
   for (let i = 0; i < input.length; i++) {
@@ -343,9 +607,28 @@ $("bookInput").addEventListener("input", () => {
     input.length ? Math.round(correct / input.length * 100) + "%" : "100%";
   $("bookProgress").textContent =
     Math.min(100, Math.round(input.length / target.length * 100)) + "%";
+  renderBookTyping();
+}
+const bookInput = $("bookInput");
+bookInput.addEventListener("compositionstart", () => { bookComposing = true; });
+bookInput.addEventListener("compositionend", () => {
+  bookComposing = false;
+  bookTyped = bookInput.value;
+  onBookTypingChange();
+  requestAnimationFrame(renderBookTyping);
 });
-
-$("bookInput").addEventListener("focus", () => {
+bookInput.addEventListener("input", () => {
+  if (bookComposing) return;
+  bookTyped = bookInput.value;
+  onBookTypingChange();
+  requestAnimationFrame(renderBookTyping);
+});
+bookInput.addEventListener("select", renderBookTyping);
+bookInput.addEventListener("click", renderBookTyping);
+bookInput.addEventListener("keyup", event => {
+  if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) renderBookTyping();
+});
+bookInput.addEventListener("focus", () => {
   if (!bookStart) bookStart = Date.now();
 });
 
@@ -409,6 +692,7 @@ const LESSONS = [
 ];
 let currentLesson = 0;
 let currentLessonTarget = "";
+let lessonTyped = "";
 let lessonRepeatCount = 5;
 let lessonCompleted = storage.get("typenow-lessons-completed", []);
 
@@ -438,8 +722,8 @@ function openLesson(index) {
   currentLessonTarget = "";
   $("lessonRepeatCount").value = "";
   $("lessonPracticeArea").classList.add("hidden");
-  $("lessonInput").value = "";
-  $("lessonInput").disabled = false;
+  lessonTyped = "";
+  $("lessonInput").contentEditable = "true";
   $("nextLesson").disabled = true;
   $("lessonFeedback").textContent = "Choose how many repetitions you want, then press Start practice.";
   $("lessonAccuracy").textContent = "100%";
@@ -463,8 +747,8 @@ function buildRepeatedLessonTarget() {
 
 function applyLessonRepetitions() {
   if (!buildRepeatedLessonTarget()) return;
-  $("lessonInput").value = "";
-  $("lessonInput").disabled = false;
+  lessonTyped = "";
+  $("lessonInput").contentEditable = "true";
   $("nextLesson").disabled = true;
   $("lessonPracticeArea").classList.remove("hidden");
   $("lessonFeedback").textContent = `Your chosen line appears ${lessonRepeatCount} times. Type each line and press Enter between lines.`;
@@ -475,17 +759,17 @@ function applyLessonRepetitions() {
 function renderLesson() {
   if (!currentLessonTarget) return;
   const target = currentLessonTarget;
-  const input = $("lessonInput").value;
+  const input = lessonTyped;
   const lines = target.split("\n");
   let charIndex = 0;
-  $("lessonPrompt").innerHTML = lines.map((line, lineIndex) => {
+  $("lessonInput").innerHTML = lines.map((line, lineIndex) => {
     const chars = [...line].map(char => {
       const i = charIndex++;
       const cls = i < input.length ? (input[i] === char ? "correct" : "wrong") : "";
       return `<span class="lesson-char ${cls}">${char === " " ? "&nbsp;" : char}</span>`;
     }).join("");
     if (lineIndex < lines.length - 1) charIndex++;
-    return `<div class="lesson-line"><span class="line-number">${lineIndex + 1}.</span>${chars}</div>`;
+    return `<div class="lesson-line">${chars}</div>`;
   }).join("");
   const correct = [...input].filter((char, i) => char === target[i]).length;
   $("lessonAccuracy").textContent = input.length ? Math.round(correct / input.length * 100) + "%" : "100%";
@@ -498,18 +782,18 @@ function renderLesson() {
       }
       $("lessonFeedback").textContent = `Excellent! You completed all ${lessonRepeatCount} repetitions.`;
       $("nextLesson").disabled = false;
-      $("lessonInput").disabled = true;
+      $("lessonInput").contentEditable = "false";
     } else {
       $("lessonFeedback").textContent = "Some characters need correction. Select Try again and focus on accuracy.";
     }
   }
 }
 $("applyLessonRepeats").addEventListener("click", applyLessonRepetitions);
-$("lessonInput").addEventListener("input", renderLesson);
+bindTypingSurface("lessonInput", () => lessonTyped, value => { lessonTyped = value; }, renderLesson, { allowNewline: true });
 $("resetLesson").addEventListener("click", () => {
   if (!currentLessonTarget) return;
-  $("lessonInput").value = "";
-  $("lessonInput").disabled = false;
+  lessonTyped = "";
+  $("lessonInput").contentEditable = "true";
   $("nextLesson").disabled = true;
   $("lessonFeedback").textContent = `Start again: complete all ${lessonRepeatCount} repetitions.`;
   renderLesson();
