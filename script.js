@@ -693,6 +693,7 @@ const LESSONS = [
 let currentLesson = 0;
 let currentLessonTarget = "";
 let lessonTyped = "";
+let lessonComposing = false;
 let lessonRepeatCount = 5;
 let lessonCompleted = storage.get("typenow-lessons-completed", []);
 
@@ -722,8 +723,10 @@ function openLesson(index) {
   currentLessonTarget = "";
   $("lessonRepeatCount").value = "";
   $("lessonPracticeArea").classList.add("hidden");
+  lessonComposing = false;
   lessonTyped = "";
-  $("lessonInput").contentEditable = "true";
+  $("lessonInput").value = "";
+  $("lessonInput").disabled = false;
   $("nextLesson").disabled = true;
   $("lessonFeedback").textContent = "Choose how many repetitions you want, then press Start practice.";
   $("lessonAccuracy").textContent = "100%";
@@ -748,7 +751,8 @@ function buildRepeatedLessonTarget() {
 function applyLessonRepetitions() {
   if (!buildRepeatedLessonTarget()) return;
   lessonTyped = "";
-  $("lessonInput").contentEditable = "true";
+  $("lessonInput").value = "";
+  $("lessonInput").disabled = false;
   $("nextLesson").disabled = true;
   $("lessonPracticeArea").classList.remove("hidden");
   $("lessonFeedback").textContent = `Your chosen line appears ${lessonRepeatCount} times. Type each line and press Enter between lines.`;
@@ -760,40 +764,61 @@ function renderLesson() {
   if (!currentLessonTarget) return;
   const target = currentLessonTarget;
   const input = lessonTyped;
-  const lines = target.split("\n");
-  let charIndex = 0;
-  $("lessonInput").innerHTML = lines.map((line, lineIndex) => {
-    const chars = [...line].map(char => {
-      const i = charIndex++;
-      const cls = i < input.length ? (input[i] === char ? "correct" : "wrong") : "";
-      return `<span class="lesson-char ${cls}">${char === " " ? "&nbsp;" : char}</span>`;
-    }).join("");
-    if (lineIndex < lines.length - 1) charIndex++;
+  const caret = Math.max(0, Math.min($("lessonInput").selectionStart ?? input.length, input.length));
+  const escapeChar = char => char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char === " " ? "&nbsp;" : char;
+  let offset = 0;
+  $("lessonText").innerHTML = target.split("\n").map((line, lineIndex, lines) => {
+    let chars = "";
+    for (const char of line) {
+      if (offset === caret) chars += '<span class="typing-cursor" aria-hidden="true"></span>';
+      const cls = offset < input.length ? (input[offset] === char ? "correct" : "wrong") : "";
+      chars += `<span class="lesson-char ${cls}">${escapeChar(char)}</span>`;
+      offset++;
+    }
+    if (offset === caret) chars += '<span class="typing-cursor" aria-hidden="true"></span>';
+    if (lineIndex < lines.length - 1) offset++;
     return `<div class="lesson-line">${chars}</div>`;
   }).join("");
-  const correct = [...input].filter((char, i) => char === target[i]).length;
+  const correct = [...input].filter((char, i) => i < target.length && char === target[i]).length;
   $("lessonAccuracy").textContent = input.length ? Math.round(correct / input.length * 100) + "%" : "100%";
   $("lessonProgress").textContent = Math.min(100, Math.round(input.length / target.length * 100)) + "%";
-  if (input.length >= target.length) {
-    if (input.slice(0, target.length) === target) {
-      if (!lessonCompleted.includes(currentLesson)) {
-        lessonCompleted.push(currentLesson);
-        storage.set("typenow-lessons-completed", lessonCompleted);
-      }
-      $("lessonFeedback").textContent = `Excellent! You completed all ${lessonRepeatCount} repetitions.`;
-      $("nextLesson").disabled = false;
-      $("lessonInput").contentEditable = "false";
-    } else {
-      $("lessonFeedback").textContent = "Some characters need correction. Select Try again and focus on accuracy.";
+  if (input === target) {
+    if (!lessonCompleted.includes(currentLesson)) {
+      lessonCompleted.push(currentLesson);
+      storage.set("typenow-lessons-completed", lessonCompleted);
     }
+    $("lessonFeedback").textContent = `Excellent! You completed all ${lessonRepeatCount} repetitions.`;
+    $("nextLesson").disabled = false;
+    $("lessonInput").disabled = true;
+  } else if (input.length >= target.length) {
+    $("lessonFeedback").textContent = "Some characters need correction. Select Try again and focus on accuracy.";
   }
 }
+const lessonInput = $("lessonInput");
+lessonInput.addEventListener("compositionstart", () => { lessonComposing = true; });
+lessonInput.addEventListener("compositionend", () => {
+  lessonComposing = false;
+  lessonTyped = lessonInput.value;
+  renderLesson();
+  requestAnimationFrame(renderLesson);
+});
+lessonInput.addEventListener("input", () => {
+  if (lessonComposing) return;
+  lessonTyped = lessonInput.value;
+  renderLesson();
+  requestAnimationFrame(renderLesson);
+});
+lessonInput.addEventListener("select", renderLesson);
+lessonInput.addEventListener("click", renderLesson);
+lessonInput.addEventListener("keyup", event => {
+  if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) renderLesson();
+});
 $("applyLessonRepeats").addEventListener("click", applyLessonRepetitions);
-bindTypingSurface("lessonInput", () => lessonTyped, value => { lessonTyped = value; }, renderLesson, { allowNewline: true });
 $("resetLesson").addEventListener("click", () => {
   if (!currentLessonTarget) return;
   lessonTyped = "";
-  $("lessonInput").contentEditable = "true";
+  $("lessonInput").value = "";
+  $("lessonInput").disabled = false;
   $("nextLesson").disabled = true;
   $("lessonFeedback").textContent = `Start again: complete all ${lessonRepeatCount} repetitions.`;
   renderLesson();
