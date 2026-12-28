@@ -72,7 +72,7 @@
         </div>
         <p id="lessonFeedback" class="lesson-feedback" aria-live="polite">Choose how many repetitions you want, then press Start practice.</p>
         <div id="lessonPracticeArea" class="hidden">
-        <div id="lessonInput" class="practice-text unified-typing-surface lesson-prompt" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="false" aria-label="Type the displayed lesson here"></div>
+        <div class="lesson-input-shell"><div id="lessonText" class="practice-text unified-typing-surface lesson-prompt" aria-hidden="true"></div><textarea id="lessonInput" class="lesson-native-input" aria-label="Type the displayed lesson here" aria-multiline="true" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text"></textarea></div>
         <div class="practice-stats"><span>Accuracy: <strong id="lessonAccuracy">100%</strong></span><span>Progress: <strong id="lessonProgress">0%</strong></span></div>
         <div class="lesson-actions"><button id="resetLesson" class="secondary">Try again</button><button id="nextLesson" class="primary" disabled>Next lesson →</button></div>
         </div>
