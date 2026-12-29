@@ -370,9 +370,11 @@ function finishTest() {
   saveHistory({ date: new Date().toLocaleString(), duration: 60, wpm: stats.wpm, accuracy: stats.accuracy });
 }
 
-function onSpeedTypingChange() {
+function onSpeedTypingChange(startOnValidInput = false) {
   if (finished) return;
-  if (!started && speedTyped.length > 0) startTest();
+  // Pasting, deleting, and moving the caret must not start the timed test.
+  // Start only after a committed text insertion from a keyboard or IME.
+  if (!started && startOnValidInput && speedTyped.length > 0) startTest();
   ensureWordsAvailable();
   updateTest();
   renderWords();
@@ -384,14 +386,20 @@ speedInput.addEventListener("compositionstart", () => { speedComposing = true; }
 speedInput.addEventListener("compositionend", () => {
   speedComposing = false;
   if (finished) return;
+  const committedText = speedInput.value !== speedTyped;
   speedTyped = speedInput.value;
-  onSpeedTypingChange();
+  onSpeedTypingChange(committedText);
   requestAnimationFrame(renderWords);
 });
-speedInput.addEventListener("input", () => {
+speedInput.addEventListener("input", event => {
   if (finished || speedComposing) return;
   speedTyped = speedInput.value;
-  onSpeedTypingChange();
+  const isCommittedTyping = [
+    "insertText",
+    "insertReplacementText",
+    "insertFromComposition"
+  ].includes(event.inputType);
+  onSpeedTypingChange(isCommittedTyping);
   // Re-read the native caret on the next paint after committed input.
   requestAnimationFrame(renderWords);
 });
